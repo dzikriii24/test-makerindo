@@ -1,0 +1,20 @@
+{
+  "name": "temperature-backend",
+  "version": "1.0.0",
+  "description": "Backend service for temperature monitoring system",
+  "main": "src/server.js",
+  "scripts": {
+    "start": "node src/server.js",
+    "dev": "nodemon src/server.js"
+  },
+  "dependencies": {
+    "cors": "^2.8.5",
+    "dotenv": "^16.0.3",
+    "express": "^4.22.1",
+    "mqtt": "^4.3.8",
+    "node-cron": "^3.0.2"
+  },
+  "devDependencies": {
+    "nodemon": "^2.0.22"
+  }
+}

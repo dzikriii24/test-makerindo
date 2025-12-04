@@ -1,0 +1,298 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Server Temperature Dashboard</title>
+    <link href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.4.0/css/all.min.css" rel="stylesheet">
+    <script src="https://cdn.jsdelivr.net/npm/chart.js"></script>
+    <script src="https://unpkg.com/mqtt/dist/mqtt.min.js"></script>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: {
+                            50: '#eff6ff',
+                            100: '#dbeafe',
+                            200: '#bfdbfe',
+                            300: '#93c5fd',
+                            400: '#60a5fa',
+                            500: '#3b82f6',
+                            600: '#2563eb',
+                            700: '#1d4ed8',
+                            800: '#1e40af',
+                            900: '#1e3a8a',
+                        }
+                    },
+                    animation: {
+                        'pulse-glow': 'pulse-glow 2s ease-in-out infinite',
+                        'float': 'float 6s ease-in-out infinite',
+                    },
+                    keyframes: {
+                        'pulse-glow': {
+                            '0%, 100%': { opacity: 1 },
+                            '50%': { opacity: 0.7 }
+                        },
+                        'float': {
+                            '0%, 100%': { transform: 'translateY(0px)' },
+                            '50%': { transform: 'translateY(-10px)' }
+                        }
+                    }
+                }
+            }
+        }
+    </script>
+    <style>
+        .gradient-bg {
+            background: linear-gradient(135deg, #667eea 0%, #764ba2 100%);
+        }
+        .card-shadow {
+            box-shadow: 0 20px 40px rgba(0, 0, 0, 0.1), 0 10px 20px rgba(0, 0, 0, 0.06);
+        }
+        .temperature-critical {
+            animation: pulse-glow 1s ease-in-out infinite;
+        }
+        .glass-effect {
+            background: rgba(255, 255, 255, 0.15);
+            backdrop-filter: blur(10px);
+            border: 1px solid rgba(255, 255, 255, 0.2);
+        }
+    </style>
+</head>
+<body class="min-h-screen bg-gray-50">
+    <!-- Header -->
+    <header class="gradient-bg text-white shadow-lg">
+        <div class="container mx-auto px-4 py-6">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="flex items-center space-x-4 mb-4 md:mb-0">
+                    <div class="bg-white p-3 rounded-full">
+                        <i class="fas fa-server text-3xl text-blue-600"></i>
+                    </div>
+                    <div>
+                        <h1 class="text-3xl font-bold">Dashboard Temperatur</h1>
+                        <p class="text-blue-100 mt-1">Real-time monitoring system</p>
+                    </div>
+                </div>
+                <div class="text-center md:text-right">
+                    <div id="last-update" class="text-sm text-blue-200 mt-1 hidden">-</div>
+                </div>
+            </div>
+        </div>
+    </header>
+
+    <!-- Main Dashboard -->
+    <main class="container mx-auto px-4 py-8">
+        <!-- Server Cards -->
+        <div class="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+            <!-- Server A -->
+            <div id="server-a" class="bg-white rounded-2xl card-shadow overflow-hidden transition-transform duration-300 hover:scale-105">
+                <div class="gradient-bg px-6 py-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-xl font-bold text-white">Server A</h2>
+                            <p class="text-blue-100">Data Center - Rack 01</p>
+                        </div>
+                        <i class="fas fa-database text-3xl text-white opacity-80"></i>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <p class="text-gray-500 text-sm">Suhu Saat Ini</p>
+                            <div class="flex items-baseline">
+                                <span id="temp-a" class="text-5xl font-bold text-gray-800">--</span>
+                                <span class="text-gray-500 ml-2 text-xl">°C</span>
+                            </div>
+                        </div>
+                        <div id="status-a" class="text-right">
+                            <span class="inline-block px-3 py-1 text-xs font-semibold rounded-full bg-gray-200 text-gray-800">N/A</span>
+                            <p class="text-gray-500 text-sm mt-1">Status</p>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm text-gray-500 mb-1">
+                            <span>Rentang Normal</span>
+                            <span>0°C - 30°C</span>
+                        </div>
+                        <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                            <div id="progress-a" class="h-full bg-green-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500">
+                        <i class="fas fa-microchip mr-2"></i>
+                        <span>CPU: Intel Xeon Gold 6248R</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Server B -->
+            <div id="server-b" class="bg-white rounded-2xl card-shadow overflow-hidden transition-transform duration-300 hover:scale-105">
+                <div class="gradient-bg px-6 py-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-xl font-bold text-white">Server B</h2>
+                            <p class="text-blue-100">Data Center - Rack 02</p>
+                        </div>
+                        <i class="fas fa-database text-3xl text-white opacity-80"></i>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <p class="text-gray-500 text-sm">Suhu Saat Ini</p>
+                            <div class="flex items-baseline">
+                                <span id="temp-b" class="text-5xl font-bold text-gray-800">--</span>
+                                <span class="text-gray-500 ml-2 text-xl">°C</span>
+                            </div>
+                        </div>
+                        <div id="status-b" class="text-right">
+                            <span class="inline-block px-3 py-1 text-xs font-semibold rounded-full bg-gray-200 text-gray-800">N/A</span>
+                            <p class="text-gray-500 text-sm mt-1">Status</p>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm text-gray-500 mb-1">
+                            <span>Rentang Normal</span>
+                            <span>0°C - 30°C</span>
+                        </div>
+                        <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                            <div id="progress-b" class="h-full bg-green-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500">
+                        <i class="fas fa-microchip mr-2"></i>
+                        <span>CPU: AMD EPYC 7763</span>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Server C -->
+            <div id="server-c" class="bg-white rounded-2xl card-shadow overflow-hidden transition-transform duration-300 hover:scale-105">
+                <div class="gradient-bg px-6 py-4">
+                    <div class="flex justify-between items-center">
+                        <div>
+                            <h2 class="text-xl font-bold text-white">Server C</h2>
+                            <p class="text-blue-100">Data Center - Rack 03</p>
+                        </div>
+                        <i class="fas fa-database text-3xl text-white opacity-80"></i>
+                    </div>
+                </div>
+                <div class="p-6">
+                    <div class="flex justify-between items-center mb-4">
+                        <div>
+                            <p class="text-gray-500 text-sm">Suhu Saat Ini</p>
+                            <div class="flex items-baseline">
+                                <span id="temp-c" class="text-5xl font-bold text-gray-800">--</span>
+                                <span class="text-gray-500 ml-2 text-xl">°C</span>
+                            </div>
+                        </div>
+                        <div id="status-c" class="text-right">
+                            <span class="inline-block px-3 py-1 text-xs font-semibold rounded-full bg-gray-200 text-gray-800">N/A</span>
+                            <p class="text-gray-500 text-sm mt-1">Status</p>
+                        </div>
+                    </div>
+                    <div class="mb-4">
+                        <div class="flex justify-between text-sm text-gray-500 mb-1">
+                            <span>Rentang Normal</span>
+                            <span>0°C - 30°C</span>
+                        </div>
+                        <div class="h-2 bg-gray-200 rounded-full overflow-hidden">
+                            <div id="progress-c" class="h-full bg-green-500 rounded-full transition-all duration-500" style="width: 0%"></div>
+                        </div>
+                    </div>
+                    <div class="text-sm text-gray-500">
+                        <i class="fas fa-microchip mr-2"></i>
+                        <span>CPU: Intel Xeon Platinum 8380</span>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <!-- Chart and Stats -->
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-8">
+            <!-- Temperature Chart -->
+            <div class="bg-white rounded-2xl card-shadow p-6">
+                <h3 class="text-xl font-bold text-gray-800 mb-6">Riwayat Suhu (5 Menit Terakhir)</h3>
+                <div class="h-80">
+                    <canvas id="temperature-chart"></canvas>
+                </div>
+            </div>
+
+            <!-- Statistics -->
+            <div class="bg-white rounded-2xl card-shadow p-6">
+                <h3 class="text-xl font-bold text-gray-800 mb-6">Statistik Sistem</h3>
+                <div class="space-y-6">
+                    <div class="glass-effect rounded-xl p-4">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <p class="text-gray-500 text-sm">Rata-rata Suhu</p>
+                                <p id="avg-temp" class="text-3xl font-bold text-gray-800">--°C</p>
+                            </div>
+                            <i class="fas fa-thermometer-half text-3xl text-blue-500"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="glass-effect rounded-xl p-4">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <p class="text-gray-500 text-sm">Server dengan Suhu Tertinggi</p>
+                                <p id="max-temp-server" class="text-2xl font-bold text-gray-800">--</p>
+                            </div>
+                            <i class="fas fa-fire text-3xl text-red-500"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="glass-effect rounded-xl p-4">
+                        <div class="flex justify-between items-center">
+                            <div>
+                                <p class="text-gray-500 text-sm">Pembaruan Terakhir</p>
+                                <p id="last-update-stats" class="text-xl font-bold text-gray-800">Belum ada data</p>
+                            </div>
+                            <i class="fas fa-clock text-3xl text-green-500"></i>
+                        </div>
+                    </div>
+                    
+                    <div class="bg-blue-50 rounded-xl p-4 border border-blue-100">
+                        <div class="flex">
+                            <i class="fas fa-info-circle text-blue-500 mt-1 mr-3"></i>
+                            <div>
+                                <p class="font-semibold text-blue-800">Informasi Sistem</p>
+                                <p class="text-blue-600 text-sm mt-1">
+                                    Dashboard ini menampilkan data suhu server secara real-time. 
+                                    Status <span class="font-semibold text-red-600">merah</span> menunjukkan suhu di atas 30°C.
+                                </p>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </main>
+
+    <!-- Footer -->
+    <footer class="gradient-bg text-white py-6 mt-12">
+        <div class="container mx-auto px-4">
+            <div class="flex flex-col md:flex-row justify-between items-center">
+                <div class="mb-4 md:mb-0">
+                    <p class="font-semibold">Server Temperature Monitoring System</p>
+                    <p class="text-blue-200 text-sm">Real-time dashboard dengan MQTT & WebSocket</p>
+                </div>
+                <div class="flex space-x-6">
+                    <div class="text-center">
+                        <div class="text-2xl font-bold" id="total-updates">0</div>
+                        <p class="text-blue-200 text-sm">Pembaruan Data</p>
+                    </div>
+                    <div class="text-center">
+                        <div class="text-2xl font-bold" id="connected-servers">0/3</div>
+                        <p class="text-blue-200 text-sm">Server Terhubung</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+    </footer>
+
+    <script src="../src/app.js"></script>
+</body>
+</html>
